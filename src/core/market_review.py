@@ -94,26 +94,26 @@ def run_market_review(
                 f"# 🎯 大盘复盘\n\n{review_report}", 
                 report_filename
             )
-            logger.info(f"大盘复盘报告已保存: {filepath}")
+            logger.info(f"The market recap report has been saved.: {filepath}")
             
             # 推送通知（合并模式下跳过，由 main 层统一发送）
             if merge_notification and send_notification:
-                logger.info("合并推送模式：跳过大盘复盘单独推送，将在个股+大盘复盘后统一发送")
+                logger.info("Merged Push Mode: Skip the separate push for the overall market recap; it will be sent together after the individual stock and overall market recaps.")
             elif send_notification and notifier.is_available():
                 # 添加标题
                 report_content = f"🎯 大盘复盘\n\n{review_report}"
 
                 success = notifier.send(report_content, email_send_to_all=True)
                 if success:
-                    logger.info("大盘复盘推送成功")
+                    logger.info("Market recap successfully pushed out")
                 else:
-                    logger.warning("大盘复盘推送失败")
+                    logger.warning("Market recap push failed")
             elif not send_notification:
-                logger.info("已跳过推送通知 (--no-notify)")
+                logger.info("Push notifications have been skipped (--no-notify)")
             
             return review_report
         
     except Exception as e:
-        logger.error(f"大盘复盘分析失败: {e}")
+        logger.error(f"Market recap analysis failed: {e}")
     
     return None

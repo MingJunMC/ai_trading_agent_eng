@@ -1618,7 +1618,7 @@ class NotificationService(
                 )
 
         channel_names = self.get_channel_names()
-        logger.info(f"正在向 {len(self._available_channels)} 个渠道发送通知：{channel_names}")
+        logger.info(f"Currently heading towards {len(self._available_channels)} Notifications were sent through multiple channels:{channel_names}")
 
         success_count = 0
         fail_count = 0
@@ -1688,7 +1688,7 @@ class NotificationService(
                 logger.error(f"{channel_name} 发送失败: {e}")
                 fail_count += 1
 
-        logger.info(f"通知发送完成：成功 {success_count} 个，失败 {fail_count} 个")
+        logger.info(f"Notification sending completed: {success_count} successful, {fail_count} failed")
         return success_count > 0 or context_success
    
     def save_report_to_file(
@@ -1721,7 +1721,7 @@ class NotificationService(
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write(content)
         
-        logger.info(f"日报已保存到: {filepath}")
+        logger.info(f"Daily report has been saved to: {filepath}")
         return str(filepath)
 
 

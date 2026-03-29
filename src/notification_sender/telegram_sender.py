@@ -116,7 +116,7 @@ class TelegramSender:
             if response.status_code == 200:
                 result = response.json()
                 if result.get('ok'):
-                    logger.info("Telegram 消息发送成功")
+                    logger.info("Telegram Message sent successfully")
                     return True
                 else:
                     error_desc = result.get('description', '未知错误')

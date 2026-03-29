@@ -287,22 +287,22 @@ class MarketAnalyzer:
             大盘复盘报告文本
         """
         if not self.analyzer or not self.analyzer.is_available():
-            logger.warning("[大盘] AI分析器未配置或不可用，使用模板生成报告")
+            logger.warning("[Overall Review] AI analyzer is not configured or available, using template to generate report")
             return self._generate_template_review(overview, news)
         
         # 构建 Prompt
         prompt = self._build_review_prompt(overview, news)
         
-        logger.info("[大盘] 调用大模型生成复盘报告...")
+        logger.info("[Overall Review] Calling large model to generate review report...")
         # Use the public generate_text() entry point — never access private analyzer attributes.
         review = self.analyzer.generate_text(prompt, max_tokens=2048, temperature=0.7)
 
         if review:
-            logger.info("[大盘] 复盘报告生成成功，长度: %d 字符", len(review))
+            logger.info("[Overall Review] Review report generated successfully, length: %d characters", len(review))
             # Inject structured data tables into LLM prose sections
             return self._inject_data_into_review(review, overview)
         else:
-            logger.warning("[大盘] 大模型返回为空，使用模板报告")
+            logger.warning("[Overall Review] Large model returned empty, using template report")
             return self._generate_template_review(overview, news)
     
     def _inject_data_into_review(self, review: str, overview: MarketOverview) -> str:

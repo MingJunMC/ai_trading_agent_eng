@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 """
 ===================================
-A股自选股智能分析系统 - 核心分析流水线
+A-share Stock Intelligent Analysis System - Core Analysis Pipeline
 ===================================
 
-职责：
-1. 管理整个分析流程
-2. 协调数据获取、存储、搜索、分析、通知等模块
-3. 实现并发控制和异常处理
-4. 提供股票分析的核心功能
+Responsibilities:
+1. Manage the entire analysis process
+2. Coordinate data acquisition, storage, search, analysis, notification and other modules
+3. Implement concurrency control and exception handling
+4. Provide core functions for stock analysis
 """
 
 import logging
@@ -48,12 +48,12 @@ logger = logging.getLogger(__name__)
 
 class StockAnalysisPipeline:
     """
-    股票分析主流程调度器
+    Stock Analysis Main Process Scheduler
     
-    职责：
-    1. 管理整个分析流程
-    2. 协调数据获取、存储、搜索、分析、通知等模块
-    3. 实现并发控制和异常处理
+    Responsibilities:
+    1. Manage the entire analysis process
+    2. Coordinate data acquisition, storage, search, analysis, notification and other modules
+    3. Implement concurrency control and exception handling
     """
     
     def __init__(
@@ -66,11 +66,11 @@ class StockAnalysisPipeline:
         save_context_snapshot: Optional[bool] = None
     ):
         """
-        初始化调度器
+        Initialize the scheduler
         
         Args:
-            config: 配置对象（可选，默认使用全局配置）
-            max_workers: 最大并发线程数（可选，默认从配置读取）
+            config: Configuration object (optional, defaults to global configuration)
+            max_workers: Maximum number of concurrent threads (optional, defaults to configuration)
         """
         self.config = config or get_config()
         self.max_workers = max_workers or self.config.max_workers
@@ -81,11 +81,11 @@ class StockAnalysisPipeline:
             self.config.save_context_snapshot if save_context_snapshot is None else save_context_snapshot
         )
         
-        # 初始化各模块
+        # Initialize each module
         self.db = get_db()
         self.fetcher_manager = DataFetcherManager()
-        # 不再单独创建 akshare_fetcher，统一使用 fetcher_manager 获取增强数据
-        self.trend_analyzer = StockTrendAnalyzer()  # 技术分析器
+        # No longer create akshare_fetcher separately, use fetcher_manager to get enhanced data
+        self.trend_analyzer = StockTrendAnalyzer()  # Technical analyzer
         self.analyzer = GeminiAnalyzer(config=self.config)
         self.notifier = NotificationService(source_message=source_message)
         
@@ -102,23 +102,23 @@ class StockAnalysisPipeline:
             news_strategy_profile=getattr(self.config, "news_strategy_profile", "short"),
         )
         
-        logger.info(f"调度器初始化完成，最大并发数: {self.max_workers}")
-        logger.info("已启用技术分析引擎（均线/趋势/量价指标）")
-        # 打印实时行情/筹码配置状态
+        logger.info(f"Scheduler initialization completed, max concurrency: {self.max_workers}")
+        logger.info("Technical analysis engine enabled (moving averages/trends/volume indicators)")
+        # Print realtime quote/chip distribution configuration status
         if self.config.enable_realtime_quote:
-            logger.info(f"实时行情已启用 (优先级: {self.config.realtime_source_priority})")
+            logger.info(f"Realtime quotes enabled (priority: {self.config.realtime_source_priority})")
         else:
-            logger.info("实时行情已禁用，将使用历史收盘价")
+            logger.info("Realtime quotes disabled, will use historical closing prices")
         if self.config.enable_chip_distribution:
-            logger.info("筹码分布分析已启用")
+            logger.info("Chip distribution analysis enabled")
         else:
-            logger.info("筹码分布分析已禁用")
+            logger.info("Chip distribution analysis disabled")
         if self.search_service.is_available:
-            logger.info("搜索服务已启用")
+            logger.info("Search service enabled")
         else:
-            logger.warning("搜索服务未启用（未配置搜索能力）")
+            logger.warning("Search service not enabled (search capabilities not configured)")
 
-        # 初始化社交舆情服务（仅美股）
+        # Initialize social sentiment service (US stocks only)
         self.social_sentiment_service = SocialSentimentService(
             api_key=self.config.social_sentiment_api_key,
             api_url=self.config.social_sentiment_api_url,
@@ -132,52 +132,52 @@ class StockAnalysisPipeline:
         force_refresh: bool = False
     ) -> Tuple[bool, Optional[str]]:
         """
-        获取并保存单只股票数据
+        Fetch and save single stock data
         
-        断点续传逻辑：
-        1. 检查数据库是否已有今日数据
-        2. 如果有且不强制刷新，则跳过网络请求
-        3. 否则从数据源获取并保存
+        Resume from breakpoint logic:
+        1. Check if today's data already exists in database
+        2. If exists and not force refresh, skip network request
+        3. Otherwise fetch from data source and save
         
         Args:
-            code: 股票代码
-            force_refresh: 是否强制刷新（忽略本地缓存）
+            code: Stock code
+            force_refresh: Whether to force refresh (ignore local cache)
             
         Returns:
-            Tuple[是否成功, 错误信息]
+            Tuple[success or not, error message]
         """
         stock_name = code
         try:
-            # 首先获取股票名称
+            # First get stock name
             stock_name = self.fetcher_manager.get_stock_name(code)
 
             today = date.today()
-            # 注意：这里用自然日 date.today() 做“断点续传”判断。
-            # 若在周末/节假日/非交易日运行，或机器时区不在中国，可能出现：
-            # - 数据库已有最新交易日数据但仍会重复拉取（has_today_data 返回 False）
-            # - 或在跨日/时区偏移时误判“今日已有数据”
-            # 该行为目前保留（按需求不改逻辑），但如需更严谨可改为“最新交易日/数据源最新日期”判断。
+            # Note: Use natural date.today() for "resume from breakpoint" judgment.
+            # If running on weekends/holidays/non-trading days, or machine timezone not in China, may occur:
+            # - Database already has latest trading day data but will still re-fetch (has_today_data returns False)
+            # - Or misjudge "today's data already exists" during day/timezone shifts
+            # This behavior is currently retained (per requirements, logic not changed), but for more rigor, can change to "latest trading day/data source latest date" judgment.
             
-            # 断点续传检查：如果今日数据已存在，跳过
+            # Resume from breakpoint check: if today's data already exists, skip
             if not force_refresh and self.db.has_today_data(code, today):
-                logger.info(f"{stock_name}({code}) 今日数据已存在，跳过获取（断点续传）")
+                logger.info(f"{stock_name}({code}) Today's data already exists, skipping fetch (resume from breakpoint)")
                 return True, None
 
-            # 从数据源获取数据
-            logger.info(f"{stock_name}({code}) 开始从数据源获取数据...")
+            # Fetch data from data source
+            logger.info(f"{stock_name}({code}) Starting to fetch data from data source...")
             df, source_name = self.fetcher_manager.get_daily_data(code, days=30)
 
             if df is None or df.empty:
-                return False, "获取数据为空"
+                return False, "Fetched data is empty"
 
-            # 保存到数据库
+            # Save to database
             saved_count = self.db.save_daily_data(df, code, source_name)
-            logger.info(f"{stock_name}({code}) 数据保存成功（来源: {source_name}，新增 {saved_count} 条）")
+            logger.info(f"{stock_name}({code}) Data saved successfully (source: {source_name}, added {saved_count} records)")
 
             return True, None
 
         except Exception as e:
-            error_msg = f"获取/保存数据失败: {str(e)}"
+            error_msg = f"Fetch/save data failed: {str(e)}"
             logger.error(f"{stock_name}({code}) {error_msg}")
             return False, error_msg
     
@@ -194,51 +194,51 @@ class StockAnalysisPipeline:
         6. 调用 AI 进行综合分析
         
         Args:
-            query_id: 查询链路关联 id
-            code: 股票代码
-            report_type: 报告类型
+            query_id: Query chain association id
+            code: Stock code
+            report_type: Report type
             
         Returns:
-            AnalysisResult 或 None（如果分析失败）
+            AnalysisResult or None (if analysis fails)
         """
         try:
-            # 获取股票名称（优先从实时行情获取真实名称）
+            # Get stock name (prefer real name from realtime quotes)
             stock_name = self.fetcher_manager.get_stock_name(code)
 
-            # Step 1: 获取实时行情（量比、换手率等）- 使用统一入口，自动故障切换
+            # Step 1: Get realtime quotes (volume ratio, turnover rate, etc.) - use unified entry, automatic failover
             realtime_quote = None
             try:
                 realtime_quote = self.fetcher_manager.get_realtime_quote(code)
                 if realtime_quote:
-                    # 使用实时行情返回的真实股票名称
+                    # Use real stock name returned by realtime quotes
                     if realtime_quote.name:
                         stock_name = realtime_quote.name
-                    # 兼容不同数据源的字段（有些数据源可能没有 volume_ratio）
+                    # Compatible with different data source fields (some data sources may not have volume_ratio)
                     volume_ratio = getattr(realtime_quote, 'volume_ratio', None)
                     turnover_rate = getattr(realtime_quote, 'turnover_rate', None)
-                    logger.info(f"{stock_name}({code}) 实时行情: 价格={realtime_quote.price}, "
-                              f"量比={volume_ratio}, 换手率={turnover_rate}% "
-                              f"(来源: {realtime_quote.source.value if hasattr(realtime_quote, 'source') else 'unknown'})")
+                    logger.info(f"{stock_name}({code}) Realtime quotes: price={realtime_quote.price}, "
+                              f"volume ratio={volume_ratio}, turnover rate={turnover_rate}% "
+                              f"(source: {realtime_quote.source.value if hasattr(realtime_quote, 'source') else 'unknown'})")
                 else:
-                    logger.info(f"{stock_name}({code}) 实时行情获取失败或已禁用，将使用历史数据进行分析")
+                    logger.info(f"{stock_name}({code}) Realtime quotes fetch failed or disabled, will use historical data for analysis")
             except Exception as e:
-                logger.warning(f"{stock_name}({code}) 获取实时行情失败: {e}")
+                logger.warning(f"{stock_name}({code}) Failed to get realtime quotes: {e}")
 
-            # 如果还是没有名称，使用代码作为名称
+            # If still no name, use code as name
             if not stock_name:
-                stock_name = f'股票{code}'
+                stock_name = f'Stock{code}'
 
-            # Step 2: 获取筹码分布 - 使用统一入口，带熔断保护
+            # Step 2: Get chip distribution - use unified entry, with circuit breaker protection
             chip_data = None
             try:
                 chip_data = self.fetcher_manager.get_chip_distribution(code)
                 if chip_data:
-                    logger.info(f"{stock_name}({code}) 筹码分布: 获利比例={chip_data.profit_ratio:.1%}, "
-                              f"90%集中度={chip_data.concentration_90:.2%}")
+                    logger.info(f"{stock_name}({code}) Chip distribution: profit ratio={chip_data.profit_ratio:.1%}, "
+                              f"90% concentration={chip_data.concentration_90:.2%}")
                 else:
-                    logger.debug(f"{stock_name}({code}) 筹码分布获取失败或已禁用")
+                    logger.debug(f"{stock_name}({code}) Chip distribution fetch failed or disabled")
             except Exception as e:
-                logger.warning(f"{stock_name}({code}) 获取筹码分布失败: {e}")
+                logger.warning(f"{stock_name}({code}) Failed to get chip distribution: {e}")
 
             # If agent mode is explicitly enabled, or specific agent skills are configured, use the Agent analysis pipeline.
             # NOTE: use config.agent_mode (explicit opt-in) instead of
@@ -253,9 +253,9 @@ class StockAnalysisPipeline:
                     use_agent = True
                     logger.info(f"{stock_name}({code}) Auto-enabled agent mode due to configured skills: {configured_skills}")
 
-            # Step 2.5: 基本面能力聚合（统一入口，异常降级）
-            # - 失败时返回 partial/failed，不影响既有技术面/新闻链路
-            # - 关闭开关时仍返回 not_supported 结构
+            # Step 2.5: Fundamental capability aggregation (unified entry, exception degradation)
+            # - On failure, return partial/failed, does not affect existing technical/news links
+            # - When switch is off, still return not_supported structure
             fundamental_context = None
             try:
                 fundamental_context = self.fetcher_manager.get_fundamental_context(
@@ -263,7 +263,7 @@ class StockAnalysisPipeline:
                     budget_seconds=getattr(self.config, 'fundamental_stage_timeout_seconds', 1.5),
                 )
             except Exception as e:
-                logger.warning(f"{stock_name}({code}) 基本面聚合失败: {e}")
+                logger.warning(f"{stock_name}({code}) Fundamental aggregation failed: {e}")
                 fundamental_context = self.fetcher_manager.build_failed_fundamental_context(code, str(e))
 
             fundamental_context = self._attach_belong_boards_to_fundamental_context(
@@ -281,9 +281,9 @@ class StockAnalysisPipeline:
                     coverage=fundamental_context.get("coverage", {}),
                 )
             except Exception as e:
-                logger.debug(f"{stock_name}({code}) 基本面快照写入失败: {e}")
+                logger.debug(f"{stock_name}({code}) Fundamental snapshot write failed: {e}")
 
-            # Step 3: 趋势分析（基于交易理念）— 在 Agent 分支之前执行，供两条路径共用
+            # Step 3: Trend analysis (based on trading concepts) — execute before Agent branch, for both paths to share
             trend_result: Optional[TrendAnalysisResult] = None
             try:
                 end_date = date.today()
@@ -295,13 +295,13 @@ class StockAnalysisPipeline:
                     if self.config.enable_realtime_quote and realtime_quote:
                         df = self._augment_historical_with_realtime(df, realtime_quote, code)
                     trend_result = self.trend_analyzer.analyze(df, code)
-                    logger.info(f"{stock_name}({code}) 趋势分析: {trend_result.trend_status.value}, "
-                              f"买入信号={trend_result.buy_signal.value}, 评分={trend_result.signal_score}")
+                    logger.info(f"{stock_name}({code}) Trend analysis: {trend_result.trend_status.value}, "
+                              f"buy signal={trend_result.buy_signal.value}, score={trend_result.signal_score}")
             except Exception as e:
-                logger.warning(f"{stock_name}({code}) 趋势分析失败: {e}", exc_info=True)
+                logger.warning(f"{stock_name}({code}) Trend analysis failed: {e}", exc_info=True)
 
             if use_agent:
-                logger.info(f"{stock_name}({code}) 启用 Agent 模式进行分析")
+                logger.info(f"{stock_name}({code}) Enabled Agent mode for analysis")
                 return self._analyze_with_agent(
                     code,
                     report_type,
@@ -313,28 +313,28 @@ class StockAnalysisPipeline:
                     trend_result,
                 )
 
-            # Step 4: 多维度情报搜索（最新消息+风险排查+业绩预期）
+            # Step 4: Multi-dimensional intelligence search (latest news + risk investigation + performance expectations)
             news_context = None
             if self.search_service.is_available:
-                logger.info(f"{stock_name}({code}) 开始多维度情报搜索...")
+                logger.info(f"{stock_name}({code}) Starting multi-dimensional intelligence search...")
 
-                # 使用多维度搜索（最多5次搜索）
+                # Use multi-dimensional search (up to 5 searches)
                 intel_results = self.search_service.search_comprehensive_intel(
                     stock_code=code,
                     stock_name=stock_name,
                     max_searches=5
                 )
 
-                # 格式化情报报告
+                # Format intelligence report
                 if intel_results:
                     news_context = self.search_service.format_intel_report(intel_results, stock_name)
                     total_results = sum(
                         len(r.results) for r in intel_results.values() if r.success
                     )
-                    logger.info(f"{stock_name}({code}) 情报搜索完成: 共 {total_results} 条结果")
-                    logger.debug(f"{stock_name}({code}) 情报搜索结果:\n{news_context}")
+                    logger.info(f"{stock_name}({code}) Intelligence search completed: total {total_results} results")
+                    logger.debug(f"{stock_name}({code}) Intelligence search results:\n{news_context}")
 
-                    # 保存新闻情报到数据库（用于后续复盘与查询）
+                    # Save news intelligence to database (for subsequent review and query)
                     try:
                         query_context = self._build_query_context(query_id=query_id)
                         for dim_name, response in intel_results.items():
@@ -348,9 +348,9 @@ class StockAnalysisPipeline:
                                     query_context=query_context
                                 )
                     except Exception as e:
-                        logger.warning(f"{stock_name}({code}) 保存新闻情报失败: {e}")
+                        logger.warning(f"{stock_name}({code}) News intelligence save failed: {e}")
             else:
-                logger.info(f"{stock_name}({code}) 搜索服务不可用，跳过情报搜索")
+                logger.info(f"{stock_name}({code}) Search service unavailable, skipping intelligence search")
 
             # Step 4.5: Social sentiment intelligence (US stocks only)
             if self.social_sentiment_service.is_available and is_us_stock_code(code):
@@ -365,11 +365,11 @@ class StockAnalysisPipeline:
                 except Exception as e:
                     logger.warning(f"{stock_name}({code}) Social sentiment fetch failed: {e}")
 
-            # Step 5: 获取分析上下文（技术面数据）
+            # Step 5: Get analysis context (technical data)
             context = self.db.get_analysis_context(code)
 
             if context is None:
-                logger.warning(f"{stock_name}({code}) 无法获取历史行情数据，将仅基于新闻和实时行情分析")
+                logger.warning(f"{stock_name}({code}) Unable to get historical market data, will analyze based only on news and realtime quotes")
                 context = {
                     'code': code,
                     'stock_name': stock_name,
@@ -379,20 +379,20 @@ class StockAnalysisPipeline:
                     'yesterday': {}
                 }
             
-            # Step 6: 增强上下文数据（添加实时行情、筹码、趋势分析结果、股票名称）
+            # Step 6: Enhance context data (add realtime quotes, chip, trend analysis results, stock name)
             enhanced_context = self._enhance_context(
                 context, 
                 realtime_quote, 
                 chip_data,
                 trend_result,
-                stock_name,  # 传入股票名称
+                stock_name,  # Pass stock name
                 fundamental_context,
             )
             
-            # Step 7: 调用 AI 分析（传入增强的上下文和新闻）
+            # Step 7: Call AI analysis (pass enhanced context and news)
             result = self.analyzer.analyze(enhanced_context, news_context=news_context)
 
-            # Step 7.5: 填充分析时的价格信息到 result
+            # Step 7.5: Fill price information at analysis time into result
             if result:
                 result.query_id = query_id
                 realtime_data = enhanced_context.get('realtime', {})
@@ -407,7 +407,7 @@ class StockAnalysisPipeline:
             if result:
                 fill_price_position_if_needed(result, trend_result, realtime_quote)
 
-            # Step 8: 保存分析历史记录
+            # Step 8: Save analysis history records
             if result:
                 try:
                     context_snapshot = self._build_context_snapshot(
@@ -425,13 +425,13 @@ class StockAnalysisPipeline:
                         save_snapshot=self.save_context_snapshot
                     )
                 except Exception as e:
-                    logger.warning(f"{stock_name}({code}) 保存分析历史失败: {e}")
+                    logger.warning(f"{stock_name}({code}) Save analysis history failed: {e}")
 
             return result
 
         except Exception as e:
-            logger.error(f"{stock_name}({code}) 分析失败: {e}")
-            logger.exception(f"{stock_name}({code}) 详细错误信息:")
+            logger.error(f"{stock_name}({code}) Analysis failed: {e}")
+            logger.exception(f"{stock_name}({code}) Detailed error information:")
             return None
     
     def _enhance_context(
@@ -444,35 +444,35 @@ class StockAnalysisPipeline:
         fundamental_context: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """
-        增强分析上下文
+        Enhance analysis context
         
-        将实时行情、筹码分布、趋势分析结果、股票名称添加到上下文中
+        Add realtime quotes, chip distribution, trend analysis results, stock name to context
         
         Args:
-            context: 原始上下文
-            realtime_quote: 实时行情数据（UnifiedRealtimeQuote 或 None）
-            chip_data: 筹码分布数据
-            trend_result: 趋势分析结果
-            stock_name: 股票名称
+            context: Original context
+            realtime_quote: Realtime quote data (UnifiedRealtimeQuote or None)
+            chip_data: Chip distribution data
+            trend_result: Trend analysis result
+            stock_name: Stock name
             
         Returns:
-            增强后的上下文
+            Enhanced context
         """
         enhanced = context.copy()
         enhanced["report_language"] = normalize_report_language(getattr(self.config, "report_language", "zh"))
         
-        # 添加股票名称
+        # Add stock name
         if stock_name:
             enhanced['stock_name'] = stock_name
         elif realtime_quote and getattr(realtime_quote, 'name', None):
             enhanced['stock_name'] = realtime_quote.name
 
-        # 将运行时搜索窗口透传给 analyzer，避免与全局配置重新读取产生窗口不一致
+        # Pass runtime search window to analyzer to avoid inconsistency with global config re-reading
         enhanced['news_window_days'] = getattr(self.search_service, "news_window_days", 3)
         
-        # 添加实时行情（兼容不同数据源的字段差异）
+        # Add realtime quotes (compatible with different data source field differences)
         if realtime_quote:
-            # 使用 getattr 安全获取字段，缺失字段返回 None 或默认值
+            # Use getattr to safely get fields, missing fields return None or default
             volume_ratio = getattr(realtime_quote, 'volume_ratio', None)
             enhanced['realtime'] = {
                 'name': getattr(realtime_quote, 'name', ''),
@@ -488,10 +488,10 @@ class StockAnalysisPipeline:
                 'change_60d': getattr(realtime_quote, 'change_60d', None),
                 'source': getattr(realtime_quote, 'source', None),
             }
-            # 移除 None 值以减少上下文大小
+            # Remove None values to reduce context size
             enhanced['realtime'] = {k: v for k, v in enhanced['realtime'].items() if v is not None}
         
-        # 添加筹码分布
+        # Add chip distribution
         if chip_data:
             current_price = getattr(realtime_quote, 'price', 0) if realtime_quote else 0
             enhanced['chip'] = {
@@ -502,7 +502,7 @@ class StockAnalysisPipeline:
                 'chip_status': chip_data.get_chip_status(current_price or 0),
             }
         
-        # 添加趋势分析结果
+        # Add trend analysis results
         if trend_result:
             enhanced['trend_analysis'] = {
                 'trend_status': trend_result.trend_status.value,
@@ -661,7 +661,7 @@ class StockAnalysisPipeline:
         trend_result: Optional[TrendAnalysisResult] = None,
     ) -> Optional[AnalysisResult]:
         """
-        使用 Agent 模式分析单只股票。
+        Analyze single stock using Agent mode.
         """
         try:
             from src.agent.factory import build_agent_executor
@@ -702,14 +702,14 @@ class StockAnalysisPipeline:
                 except Exception as e:
                     logger.warning(f"[{code}] Agent mode: social sentiment fetch failed: {e}")
 
-            # 运行 Agent
+            # Run Agent
             if report_language == "en":
                 message = f"Analyze stock {code} ({stock_name}) and return the full decision dashboard JSON in English."
             else:
                 message = f"请分析股票 {code} ({stock_name})，并生成决策仪表盘报告。"
             agent_result = executor.run(message, context=initial_context)
 
-            # 转换为 AnalysisResult
+            # Convert to AnalysisResult
             result = self._agent_result_to_analysis_result(agent_result, code, stock_name, report_type, query_id)
             if result:
                 result.query_id = query_id
@@ -721,7 +721,7 @@ class StockAnalysisPipeline:
                 if not pass_integrity:
                     apply_placeholder_fill(result, missing)
                     logger.info(
-                        "[LLM完整性] integrity_mode=agent_weak 必填字段缺失 %s，已占位补全",
+                        "[LLM integrity] integrity_mode=agent_weak required fields missing %s, placeholder filled",
                         missing,
                     )
             # chip_structure fallback (Issue #589), before save_analysis_history
@@ -734,8 +734,8 @@ class StockAnalysisPipeline:
 
             resolved_stock_name = result.name if result and result.name else stock_name
 
-            # 保存新闻情报到数据库（Agent 工具结果仅用于 LLM 上下文，未持久化，Fixes #396）
-            # 使用 search_stock_news（与 Agent 工具调用逻辑一致），仅 1 次 API 调用，无额外延迟
+            # Save news intelligence to database (Agent tool results only for LLM context, not persisted, Fixes #396)
+            # Use search_stock_news (consistent with Agent tool call logic), only 1 API call, no extra delay
             if self.search_service.is_available:
                 try:
                     news_response = self.search_service.search_stock_news(
